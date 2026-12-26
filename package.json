@@ -44,17 +44,17 @@
 		"url": "https://github.com/RevoTale/next-scroll-restorer/issues"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.5.10",
-		"@changesets/cli": "3.0.1",
-		"@playwright/test": "1.62.1",
-		"@swc/core": "1.16.1",
-		"@types/node": "26.3.0",
-		"@types/react": "19.2.18",
+		"@biomejs/biome": "2.6.11",
+		"@changesets/cli": "3.2.0",
+		"@playwright/test": "1.66.1",
+		"@swc/core": "1.16.31",
+		"@types/node": "26.6.12",
+		"@types/react": "19.3.4",
 		"changeset": "0.2.6",
 		"next": "16.3.3",
-		"react": "19.2.8",
-		"tsdown": "0.22.14",
-		"typescript": "7.0.2"
+		"react": "19.3.1",
+		"tsdown": "0.23.11",
+		"typescript": "7.1.2"
 	},
 	"peerDependencies": {
 		"next": "^15.0 || ^16.0",
