@@ -32,7 +32,7 @@
 	"scripts": {
 		"build": "tsdown && cp package.json README.md LICENSE dist/",
 		"tsc": "tsc --noEmit",
-		"changeset:version": "changeset version && git add --all",
+		"changeset:version": "changeset version && biome format --write CHANGELOG.md && git add --all",
 		"changeset:publish": "changeset publish",
 		"prepare": "pnpm build",
 		"test": "pnpm lint && pnpm tsc && pnpm unit",
