@@ -1,38 +1,109 @@
 name: Release
 on:
-  push:
-    branches:
-      - main
-concurrency: ${{ github.workflow }}-${{ github.ref }}
-permissions: {}
-jobs:
-  release:
-    if: github.repository == 'RevoTale/next-scroll-restorer'
-    concurrency: release
-    # prevents this action from running on forks
-    permissions:
-      contents: write # to create release (changesets/action)
-      pull-requests: write # to create pull request (changesets/action)
-      id-token: write
+  workflow_run:
+    workflows: [Test]
+    branches: [main]
+    types: [completed]
 
-    name: Release
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # workflow_run uses the default branch HEAD. Only release the exact tested push.
+    if: >-
+      github.repository == 'RevoTale/next-scroll-restorer' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_sha == github.sha &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      plan-id: ${{ steps.plan.outputs.publish-plan-artifact-id }}
     steps:
-      - name: Checkout Repo
+      - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Setup Node.js
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
-          registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - name: Create Release Pull Request or Publish to npm
-        id: changesets
-        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
-        with:
-          version-script: pnpm changeset:version
-          publish-script: pnpm changeset:publish
+      - &changesets
+        name: Install only the Changesets CLI
+        run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --filter '.>@changesets/cli'
+      - id: plan
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
+  version:
+    needs: plan
+    if: needs.plan.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    concurrency: version-packages
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - name: Install Changesets and Biome
+        run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --filter '.>@changesets/cli' --filter '.>@biomejs/biome'
+      - &check-main
+        name: Verify that main still points to the tested commit
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::The release commit is stale. Use the latest successful run on main."
+            exit 1
+          fi
+      - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          script: pnpm changeset:version
+
+  pack:
+    needs: plan
+    if: needs.plan.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    outputs:
+      pack-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm install --frozen-lockfile
+      - id: pack
+        uses: changesets/action/pack@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          publish-plan-artifact-id: ${{ needs.plan.outputs.plan-id }}
+
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: npm
+    concurrency: publish-npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *changesets
+      - *check-main
+      - name: Require the packed artifact
+        env:
+          PACK_ID: ${{ needs.pack.outputs.pack-id }}
+        run: test -n "$PACK_ID"
+      - uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-id }}
+        env:
+          PNPM_CONFIG_PROVENANCE: "true"
