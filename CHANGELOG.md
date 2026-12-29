@@ -4,7 +4,8 @@
 
 ### Patch Changes
 
-- 8ec5ece: Migrate from ESLint to Biome for linting. CI on Node v25. All PNPM tooling packages bumped to the latest version. Code quality fixes.
+- Keep the same component and hook exports for Next.js 15 and 16 with React 19. Test scroll restoration against both versions in the App Router.
+- Update build and release tooling and patch dependencies in the test app. Applications still need to update their own Next.js installation.
 
 ## 0.11.0
 
