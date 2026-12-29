@@ -1,4 +1,4 @@
-# NextJs Scroll Restorer
+# Next.js Scroll Restorer
 
 ![NPM Version](https://img.shields.io/npm/v/next-scroll-restorer)
 ![NPM Downloads](https://img.shields.io/npm/dm/next-scroll-restorer)
@@ -6,84 +6,65 @@
 ![npm bundle size](https://img.shields.io/bundlephobia/min/next-scroll-restorer)
 ![NPM Type Definitions](https://img.shields.io/npm/types/next-scroll-restorer)
 
-
-
 <img width="1536" height="1024" alt="rest" src="https://github.com/user-attachments/assets/3f650fc8-16ff-4d4d-92a7-f3048e56204a" />
 
+[next-scroll-restorer](https://www.npmjs.com/package/next-scroll-restorer) restores scroll positions when you navigate back or forward in a Next.js App Router application.
 
-[next-scroll-restorer](https://www.npmjs.com/package/next-scroll-restorer) handles scroll restoration for Next.js apps built with **app** directory. 
-Fixed bugs related to forward/backward browser navigation that Next.js team ignored.
-**Important!** This component works only for application written with [**Next.js 'app' directory**](https://nextjs.org/docs/app).
+## Requirements
+
+- Next.js 15 or 16 with the App Router and React 19.
+- Keep Next.js and React up to date in your application. They are peer dependencies.
+- Leave the experimental Next.js `scrollRestoration` option disabled.
+
 ## Install
-- `npm install next-scroll-restorer`  for [NPM](https://www.npmjs.com/package/next-scroll-restorer)
-- `pnpm add next-scroll-restorer`  for [pnpm](https://pnpm.io)
-- `yarn add next-scroll-restorer` for [Yarn](https://yarnpkg.com)
 
-## Key features
-- 100% of codebase written in Typescript
-- Can be used at any nesting `layout.tsx` file. Root layout isn't required.
-- Fixed bug where built-in Next.js scroll restoration is not immediate
-- Fixed annoying bug where [scroll position forgotten by Next.js built-in scroll restoration.](https://github.com/vercel/next.js/issues/53777)
-- Extensive testing in different browsers with [Playwright](https://github.com/microsoft/playwright) testing library.
-## Presequences 
-Before you start, keep in mind following rules.
-- Keep disabled native `scrollRestoration` option in Next.js config to avoid conflicts.
-- **Skip this rule for Next.js [14.1.0](https://github.com/vercel/next.js/releases/tag/v14.1.0) and higher.** In case your Next.js version is less than [14.1.0](https://github.com/vercel/next.js/releases/tag/v14.1.0) then you should enable `windowHistorySupport` in your Next.js config under `expermimental` property.
-  [Since Next.js 14.1.0 browser history support is enabled by default.](https://github.com/vercel/next.js/pull/60557)
-```js
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-    experimental:{
-        //Only For Next.js versions prior to 14.1.0 because it is enabled by default since version 14.1.0 
-        windowHistorySupport:true 
-    },
-}
-module.exports = nextConfig
+```sh
+npm install next-scroll-restorer
+# or
+pnpm add next-scroll-restorer
+# or
+yarn add next-scroll-restorer
 ```
-
 
 ## Usage
 
-### Step 1
-Create component named `ClientSideScrollRestorer` in your `src` directory with `useScrollRestorer` hook and `"use client"` directive to prevent server errors.
+Mount the restorer once in a layout shared by the routes where you want to restore scroll positions. Use the root layout to cover the whole app.
 
-**src/ClientSideScrollRestorer.tsx**
+Create `app/ClientSideScrollRestorer.tsx`.
+
 ```tsx
-"use client"
-import {useScrollRestorer} from 'next-scroll-restorer';
-const ClientSideScrollRestorer = () => {
-    useScrollRestorer()
-    return <></>
-}
-export default ClientSideScrollRestorer
-```
-### Step 2
-Import component created in a previous step to your root layout file (layout.tsx).
-Wrap it wih [React](https://react.dev/reference/react/Suspense) `<Suspense/>` to avoid possible [client-side deopting for entire page](https://nextjs.org/docs/messages/deopted-into-client-rendering). 
+'use client';
 
-**app/layout.tsx**
+import { useScrollRestorer } from 'next-scroll-restorer';
+
+export default function ClientSideScrollRestorer() {
+	useScrollRestorer();
+	return null;
+}
+```
+
+Wrap the component in [Suspense](https://nextjs.org/docs/messages/missing-suspense-with-csr-bailout) in `app/layout.tsx` so that the rest of the page can render statically.
+
 ```tsx
-import ClientSideScrollRestorer from '../src/ClientSideScrollRestorer'
-import {ReactNode, Suspense} from "react";
+import { type ReactNode, Suspense } from 'react';
+import ClientSideScrollRestorer from './ClientSideScrollRestorer';
 
-type Props = {
-    children: ReactNode
+export default function RootLayout({ children }: { children: ReactNode }) {
+	return (
+		<html lang="en">
+			<body>
+				<Suspense fallback={null}>
+					<ClientSideScrollRestorer />
+				</Suspense>
+				{children}
+			</body>
+		</html>
+	);
 }
-const RootLayout = ({children}) => {
-    return (
-        <html lang="uk">
-        <body>{children}</body>
-            <Suspense>
-              <ClientSideScrollRestorer/>
-            </Suspense>
-        </html>
-    )
-}
-
-export default RootLayout
 ```
-It can be any nesting layout shared by [group of routes](https://nextjs.org/docs/app/building-your-application/routing/route-groups) in case you do not want to enable scroll restoration for the whole application.
 
-----
+Scroll down a long page, follow a link, then use the browser's Back button. The previous page should return to the position where you left it.
+
+---
 
 Made by [Revotale](https://revotale.com) ❤️.

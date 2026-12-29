@@ -3,11 +3,7 @@ import { isRecord } from './util';
 export type ScrollPos = [number, number];
 const uniq = 'revotale_nextjs_scroll_restoration';
 type HistoryKeys =
-	| 'x'
-	| 'y'
-	| 'memo_timestamp'
-	| 'is_navigating_history'
-	| 'popstate_timestamp';
+	'x' | 'y' | 'memo_timestamp' | 'is_navigating_history' | 'popstate_timestamp';
 
 export const getKey = (pos: HistoryKeys): string => `${uniq}_${pos}`;
 export type HistoryState = Record<string, unknown> | null;

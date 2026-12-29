@@ -5,7 +5,7 @@ on:
       - main
   push:
     branches:
-      - '**'
+      - "**"
 permissions:
   contents: read
 jobs:
@@ -14,29 +14,42 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        node-version: [22,24,26]
-        nextjs-version: [15,16]
+        node-version: [22, 24, 26]
+        nextjs-version: [15, 16]
         os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
-      - run: cd next-app-mock && pnpm i
-      - run: pnpm i  && pnpm build
-      - run: pnpm add next@^${{ matrix.nextjs-version }}
+      - run: pnpm install --frozen-lockfile
+      - name: Select Next.js 15 for the library and the test app
+        if: matrix.nextjs-version == 15
+        run: |
+          pnpm add -Dw next@^15
+          pnpm --dir next-app-mock add next@^15
+          # Next.js 15 cannot build with TypeScript 7.
+          pnpm --dir next-app-mock add -D typescript@^6
+      - name: Verify the installed Next.js versions
+        run: |
+          for dir in . next-app-mock; do
+            version=$(pnpm --dir "$dir" exec node -p "require('next/package.json').version")
+            echo "$dir uses Next.js $version"
+            test "${version%%.*}" = "${{ matrix.nextjs-version }}"
+          done
+      - run: pnpm build
       - name: Install Playwright browsers
         run: pnpm playwright install --with-deps
       - run: pnpm test
         env:
           CI: true
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: my-artifacts-${{inputs.context}}-${{inputs.job-index}}-${{ matrix.node-version }}-${{ strategy.job-index }}
           path: playwright-report/
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: my-artifacts-${{inputs.context}}*
           merge-multiple: true
@@ -46,9 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Biome
-        uses: biomejs/setup-biome@4c91541eaada48f67d7dbd7833600ce162b68f51 # v2
+        uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2
         with:
-          version: 2.5.10
+          version: 2.6.11
       - name: Run Biome
         run: biome ci .
   Types:
@@ -56,15 +69,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm i
+      - run: pnpm install --frozen-lockfile
       - run: pnpm tsc
+      - run: pnpm --dir next-app-mock typecheck
   Test:
-    needs: [ Lint, Unit, Types ]
+    needs: [Lint, Unit, Types]
     runs-on: ubuntu-latest
     steps:
       - name: Success
