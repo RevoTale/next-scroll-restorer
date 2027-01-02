@@ -5,7 +5,7 @@ packages:
 
 # Next.js 15 pins PostCSS 8.4.31 in the compatibility tests.
 overrides:
-  "next@15>postcss": 8.5.23
+  "next@15>postcss": 8.5.35
 
 allowBuilds:
   "@swc/core": true
