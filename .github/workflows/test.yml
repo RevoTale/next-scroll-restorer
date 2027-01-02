@@ -12,6 +12,8 @@ jobs:
   Unit:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    outputs:
+      report-count: ${{ strategy.job-total }}
     strategy:
       matrix:
         node-version: [22, 24, 26]
@@ -47,12 +49,9 @@ jobs:
           CI: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: my-artifacts-${{inputs.context}}-${{inputs.job-index}}-${{ matrix.node-version }}-${{ strategy.job-index }}
+          name: playwright-${{ matrix.os }}-node-${{ matrix.node-version }}-next-${{ matrix.nextjs-version }}
           path: playwright-report/
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: my-artifacts-${{inputs.context}}*
-          merge-multiple: true
+          if-no-files-found: error
   Lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -81,5 +80,18 @@ jobs:
     needs: [Lint, Unit, Types]
     runs-on: ubuntu-latest
     steps:
-      - name: Success
-        run: echo "Ready to merge!"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: playwright-*
+          path: reports
+      - name: Verify one HTML report per matrix job
+        env:
+          EXPECTED_REPORTS: ${{ needs.Unit.outputs.report-count }}
+        run: |
+          shopt -s nullglob globstar
+          reports=(reports/**/index.html)
+          echo "Found ${#reports[@]} of $EXPECTED_REPORTS expected Playwright reports"
+          test "${#reports[@]}" -eq "$EXPECTED_REPORTS"
+          for report in "${reports[@]}"; do
+            test -s "$report"
+          done
